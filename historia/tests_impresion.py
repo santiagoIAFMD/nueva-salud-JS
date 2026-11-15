@@ -102,57 +102,55 @@ class ImprimirHistoriaTests(TestCase):
         self.assertContains(r, self.url)
 
 
-class ImprimirConsultasSeleccionadasTests(ImprimirHistoriaTests):
-    """El médico puede imprimir toda la historia o solo las consultas que marque."""
+class ImprimirPorRangoTests(ImprimirHistoriaTests):
+    """El médico puede imprimir toda la historia o solo un rango de fechas."""
 
     def setUp(self):
         super().setUp()
         self.client.force_login(self.medico)
         self.historial = reverse('historial_paciente', args=[self.paciente.pk])
+        self.hoy = timezone.localdate()
 
-    def test_historial_ofrece_imprimir_todas_o_seleccionadas(self):
+    def test_historial_ofrece_imprimir_todas_o_un_rango(self):
         r = self.client.get(self.historial)
         self.assertContains(r, 'Imprimir todas')
-        self.assertContains(r, 'Imprimir seleccionadas')
-        self.assertContains(r, f'name="consultas" value="{self.vieja.pk}"')
-        self.assertContains(r, f'name="consultas" value="{self.reciente.pk}"')
-        self.assertContains(r, 'id="marcar-todas"')
+        self.assertContains(r, 'Imprimir rango')
+        self.assertContains(r, 'name="desde"')
+        self.assertContains(r, 'name="hasta"')
 
-    def test_sin_seleccion_imprime_toda_la_historia(self):
+    def test_sin_fechas_imprime_toda_la_historia(self):
         r = self.client.get(self.url)
         self.assertContains(r, 'Control antiguo')
         self.assertContains(r, 'Control reciente')
         self.assertContains(r, 'historia completa')
 
-    def test_con_seleccion_imprime_solo_las_marcadas(self):
-        r = self.client.get(self.url, {'seleccion': '1', 'consultas': [self.reciente.pk]})
+    def test_con_rango_imprime_solo_las_consultas_del_rango(self):
+        r = self.client.get(self.url, {'desde': (self.hoy - timedelta(days=2)).isoformat(),
+                                       'hasta': self.hoy.isoformat()})
         self.assertContains(r, 'Control reciente')
         self.assertNotContains(r, 'Control antiguo')
-        self.assertContains(r, '1 de 2 consultas seleccionadas')
         self.assertContains(r, '1144012345')  # los datos del paciente siguen en la hoja
 
-    def test_varias_seleccionadas_salen_en_orden_cronologico(self):
-        r = self.client.get(self.url, {'seleccion': '1', 'consultas': [self.reciente.pk, self.vieja.pk]})
-        html = r.content.decode()
-        self.assertLess(html.index('Control antiguo'), html.index('Control reciente'))
-
-    def test_seleccion_vacia_vuelve_al_historial_con_aviso(self):
-        r = self.client.get(self.url, {'seleccion': '1'}, follow=True)
-        self.assertRedirects(r, self.historial)
-        self.assertContains(r, 'Marca al menos una consulta para imprimir.')
-
-    def test_ids_invalidos_o_de_otro_paciente_se_ignoran(self):
-        otro = Paciente.objects.create(
-            tipo_documento='CC', numero_documento='999', nombres='Otro', apellidos='Paciente',
-            fecha_nacimiento=date(1990, 1, 1), genero='M', tipo_afiliacion='PARTICULAR',
-        )
-        ajena = ConsultaMedica.objects.create(paciente=otro, medico=self.medico,
-                                              fecha_consulta=timezone.now(), motivo='Consulta ajena')
-        r = self.client.get(self.url, {'seleccion': '1', 'consultas': ['abc', ajena.pk, self.vieja.pk]})
+    def test_solo_hasta_o_solo_desde(self):
+        r = self.client.get(self.url, {'hasta': (self.hoy - timedelta(days=10)).isoformat()})
         self.assertContains(r, 'Control antiguo')
-        self.assertNotContains(r, 'Consulta ajena')
-        r = self.client.get(self.url, {'seleccion': '1', 'consultas': ['abc', ajena.pk]}, follow=True)
+        self.assertNotContains(r, 'Control reciente')
+        r = self.client.get(self.url, {'desde': (self.hoy - timedelta(days=10)).isoformat()})
+        self.assertContains(r, 'Control reciente')
+        self.assertNotContains(r, 'Control antiguo')
+
+    def test_rango_sin_consultas_vuelve_al_historial_con_aviso(self):
+        r = self.client.get(self.url, {'desde': '2000-01-01', 'hasta': '2000-01-31'}, follow=True)
         self.assertRedirects(r, self.historial)
+        self.assertContains(r, 'No hay consultas en ese rango de fechas.')
+
+    def test_rango_invertido_o_invalido_vuelve_al_historial(self):
+        r = self.client.get(self.url, {'desde': '2026-05-10', 'hasta': '2026-05-01'}, follow=True)
+        self.assertRedirects(r, self.historial)
+        self.assertContains(r, 'no puede ser posterior')
+        r = self.client.get(self.url, {'desde': 'abc'}, follow=True)
+        self.assertRedirects(r, self.historial)
+        self.assertContains(r, 'no son válidas')
 
     def test_historial_sin_consultas_no_muestra_botones_de_impresion(self):
         vacio = Paciente.objects.create(

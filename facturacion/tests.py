@@ -127,8 +127,8 @@ class RegistrarPagoTests(BaseFacturacion):
         self.url = reverse('registrar_pago', args=[self.consulta_part.pk])
 
     def test_pago_valido_cobra_la_tarifa_completa(self):
-        r = self.client.post(self.url, {'metodo_pago': 'EFECTIVO'}, follow=True)
-        self.assertRedirects(r, reverse('consultas_pendientes'))
+        r = self.client.post(self.url, {'metodo_pago': 'EFECTIVO', 'valor_recibido': '80000'}, follow=True)
+        self.assertRedirects(r, reverse('recibo_pago', args=[Pago.objects.get().pk]))
         pago = Pago.objects.get()
         self.assertEqual(pago.valor, Decimal('80000'))
         self.assertEqual(pago.registrado_por, self.recep)
@@ -138,7 +138,7 @@ class RegistrarPagoTests(BaseFacturacion):
 
     def test_el_valor_lo_pone_el_sistema_no_el_formulario(self):
         # Aunque alguien envíe un valor distinto, se cobra la tarifa.
-        self.client.post(self.url, {'valor': '1', 'metodo_pago': 'EFECTIVO'})
+        self.client.post(self.url, {'valor': '1', 'metodo_pago': 'EFECTIVO', 'valor_recibido': '80000'})
         self.assertEqual(Pago.objects.get().valor, Decimal('80000'))
 
     def test_la_pantalla_muestra_el_valor_a_cobrar_y_no_pide_digitarlo(self):
@@ -148,7 +148,7 @@ class RegistrarPagoTests(BaseFacturacion):
 
     @override_settings(TARIFA_CONSULTA=120000)
     def test_la_tarifa_sale_de_la_configuracion(self):
-        self.client.post(self.url, {'metodo_pago': 'TARJETA'})
+        self.client.post(self.url, {'metodo_pago': 'TARJETA', 'tipo_tarjeta': 'CREDITO', 'franquicia': 'VISA', 'ultimos_digitos': '1234', 'numero_aprobacion': 'AP123'})
         self.assertEqual(Pago.objects.get().valor, Decimal('120000'))
 
     def test_sin_metodo_de_pago_muestra_error_por_campo(self):
@@ -164,7 +164,7 @@ class RegistrarPagoTests(BaseFacturacion):
         self.assertFalse(Pago.objects.exists())
 
     def test_no_se_cobra_dos_veces_la_misma_consulta(self):
-        datos = {'metodo_pago': 'EFECTIVO'}
+        datos = {'metodo_pago': 'EFECTIVO', 'valor_recibido': '80000'}
         self.client.post(self.url, datos)
         r = self.client.post(self.url, datos, follow=True)
         self.assertEqual(Pago.objects.count(), 1)
@@ -175,7 +175,7 @@ class RegistrarPagoTests(BaseFacturacion):
         r = self.client.get(url, follow=True)
         self.assertRedirects(r, reverse('registrar_atencion_eps', args=[self.consulta_eps.pk]))
         self.assertContains(r, 'solo paga la cuota moderadora')
-        self.client.post(url, {'metodo_pago': 'EFECTIVO'})
+        self.client.post(url, {'metodo_pago': 'EFECTIVO', 'valor_recibido': '80000'})
         self.assertFalse(Pago.objects.exists())
 
     def test_consulta_inexistente(self):
@@ -191,9 +191,9 @@ class RegistrarAtencionEPSTests(BaseFacturacion):
 
     def test_atencion_valida_cobra_solo_la_cuota_y_factura_el_resto(self):
         r = self.client.post(self.url, {
-            'numero_autorizacion': 'AUT-2026/123', 'metodo_pago_cuota': 'EFECTIVO',
+            'numero_autorizacion': 'AUT-2026/123', 'metodo_pago_cuota': 'EFECTIVO', 'valor_recibido': '5000',
         }, follow=True)
-        self.assertRedirects(r, reverse('consultas_pendientes'))
+        self.assertRedirects(r, reverse('recibo_atencion_eps', args=[AtencionEPS.objects.get().pk]))
         a = AtencionEPS.objects.get()
         self.assertEqual(a.eps, 'EPS Sura')
         self.assertEqual(a.cuota_moderadora, Decimal('5000'))
@@ -213,14 +213,14 @@ class RegistrarAtencionEPSTests(BaseFacturacion):
 
     def test_los_valores_los_pone_el_sistema_no_el_formulario(self):
         self.client.post(self.url, {
-            'metodo_pago_cuota': 'TARJETA', 'valor_facturable': '1', 'cuota_moderadora': '999999',
+            'metodo_pago_cuota': 'TARJETA', 'tipo_tarjeta': 'CREDITO', 'franquicia': 'VISA', 'ultimos_digitos': '1234', 'numero_aprobacion': 'AP123', 'valor_facturable': '1', 'cuota_moderadora': '999999',
         })
         a = AtencionEPS.objects.get()
         self.assertEqual((a.cuota_moderadora, a.valor_facturable), (Decimal('5000'), Decimal('75000')))
 
     @override_settings(TARIFA_CONSULTA=100000, CUOTA_MODERADORA_EPS=12000)
     def test_los_valores_salen_de_la_configuracion(self):
-        self.client.post(self.url, {'metodo_pago_cuota': 'EFECTIVO'})
+        self.client.post(self.url, {'metodo_pago_cuota': 'EFECTIVO', 'valor_recibido': '12000'})
         a = AtencionEPS.objects.get()
         self.assertEqual((a.cuota_moderadora, a.valor_facturable), (Decimal('12000'), Decimal('88000')))
 
@@ -232,7 +232,7 @@ class RegistrarAtencionEPSTests(BaseFacturacion):
                          (Decimal('0'), Decimal('80000'), ''))
 
     def test_autorizacion_es_opcional(self):
-        self.client.post(self.url, {'metodo_pago_cuota': 'EFECTIVO'})
+        self.client.post(self.url, {'metodo_pago_cuota': 'EFECTIVO', 'valor_recibido': '5000'})
         self.assertEqual(AtencionEPS.objects.get().numero_autorizacion, '')
 
     def test_errores_por_campo(self):
@@ -248,8 +248,8 @@ class RegistrarAtencionEPSTests(BaseFacturacion):
         self.assertFalse(AtencionEPS.objects.exists())
 
     def test_no_se_registra_dos_veces(self):
-        self.client.post(self.url, {'metodo_pago_cuota': 'EFECTIVO'})
-        r = self.client.post(self.url, {'metodo_pago_cuota': 'EFECTIVO'}, follow=True)
+        self.client.post(self.url, {'metodo_pago_cuota': 'EFECTIVO', 'valor_recibido': '5000'})
+        r = self.client.post(self.url, {'metodo_pago_cuota': 'EFECTIVO', 'valor_recibido': '5000'}, follow=True)
         self.assertEqual(AtencionEPS.objects.count(), 1)
         self.assertContains(r, 'ya tiene un pago o una atención registrada')
 
@@ -257,14 +257,14 @@ class RegistrarAtencionEPSTests(BaseFacturacion):
         url = reverse('registrar_atencion_eps', args=[self.consulta_part.pk])
         r = self.client.get(url, follow=True)
         self.assertRedirects(r, reverse('registrar_pago', args=[self.consulta_part.pk]))
-        self.client.post(url, {'metodo_pago_cuota': 'EFECTIVO'})
+        self.client.post(url, {'metodo_pago_cuota': 'EFECTIVO', 'valor_recibido': '5000'})
         self.assertFalse(AtencionEPS.objects.exists())
 
     def test_consulta_con_pago_no_admite_atencion(self):
         # Caso borde: el paciente pasó de particular a EPS después de pagar.
         Pago.objects.create(consulta=self.consulta_eps, valor=1000, metodo_pago='EFECTIVO',
                             registrado_por=self.recep)
-        r = self.client.post(self.url, {'metodo_pago_cuota': 'EFECTIVO'}, follow=True)
+        r = self.client.post(self.url, {'metodo_pago_cuota': 'EFECTIVO', 'valor_recibido': '5000'}, follow=True)
         self.assertFalse(AtencionEPS.objects.exists())
         self.assertContains(r, 'ya tiene un pago o una atención registrada')
 
@@ -310,11 +310,11 @@ class ResumenFinancieroTests(BaseFacturacion):
         # Valor cobrado: tarifa a los particulares y cuota moderadora a los pacientes EPS.
         self.assertEqual(sum(f['valor'] for f in filas), Decimal('85000'))
         self.assertEqual(sum(f['a_eps'] for f in filas), Decimal('75000'))
-        for columna in ('Fecha', 'Tipo de paciente', 'Valor cobrado'):
+        for columna in ('Código', 'Fecha', 'Tipo', 'Cobrado'):
             self.assertRegex(r.content.decode(), rf'<th[^>]*>\s*{columna}\s*</th>')
         self.assertContains(r, 'Total de ingresos del período')
         self.assertContains(r, '$160.000')
-        self.assertContains(r, 'a facturar a la EPS')
+        self.assertContains(r, 'Facturable a EPS')
 
     def test_filas_ordenadas_por_fecha(self):
         self.registrar(1, valor_pago=50000)
@@ -337,7 +337,7 @@ class ResumenFinancieroTests(BaseFacturacion):
     def test_rango_sin_movimientos(self):
         r = self.client.get(self.url, self.rango(5, 0))
         self.assertEqual(r.context['total_ingresos'], 0)
-        self.assertContains(r, 'No hay pagos ni atenciones registrados en este período.')
+        self.assertContains(r, 'No hay registros en este período con los filtros seleccionados.')
 
     def test_por_defecto_muestra_el_mes_en_curso(self):
         r = self.client.get(self.url)
@@ -463,3 +463,109 @@ class PatronesHtmlTests(TestCase):
         from .forms import AtencionEPSForm
         patron = AtencionEPSForm().fields['numero_autorizacion'].widget.attrs['pattern']
         self.assertEqual(patron, r'[A-Za-z0-9\/\-]+')
+
+
+class ResumenFinancieroDetalladoTests(BaseFacturacion):
+    """Resumen del administrador con los datos de recaudo (método, tarjeta, transferencia, efectivo, EPS)."""
+
+    def setUp(self):
+        super().setUp()
+        c2 = self.nueva_consulta(self.particular)
+        c3 = self.nueva_consulta(self.particular)
+        self.pago_ef = Pago.objects.create(
+            consulta=self.consulta_part, valor=80000, metodo_pago='EFECTIVO', valor_recibido=100000,
+            valor_devuelto=20000, registrado_por=self.recep)
+        self.pago_tj = Pago.objects.create(
+            consulta=c2, valor=80000, metodo_pago='TARJETA', tipo_tarjeta='CREDITO', franquicia='VISA',
+            ultimos_digitos='4321', numero_aprobacion='APR998', registrado_por=self.recep)
+        self.pago_tr = Pago.objects.create(
+            consulta=c3, valor=80000, metodo_pago='TRANSFERENCIA', entidad_transferencia='NEQUI',
+            referencia_transferencia='REF-55', observaciones='Pagó por QR', registrado_por=self.recep)
+        self.eps_rad = AtencionEPS.objects.create(
+            consulta=self.consulta_eps, eps='EPS Sura', numero_autorizacion='AUT1', numero_radicado='RAD-1',
+            cuota_moderadora=5000, metodo_pago_cuota='EFECTIVO', valor_recibido=5000, valor_devuelto=0,
+            valor_facturable=75000, registrado_por=self.recep)
+        self.eps_sin = AtencionEPS.objects.create(
+            consulta=self.nueva_consulta(self.eps), eps='Nueva EPS', cuota_moderadora=5000,
+            metodo_pago_cuota='TARJETA', tipo_tarjeta='DEBITO', franquicia='MASTERCARD', ultimos_digitos='1111',
+            numero_aprobacion='A1', valor_facturable=75000, registrado_por=self.recep)
+        self.entrar(self.admin)
+        hoy = timezone.localdate().isoformat()
+        self.q = {'desde': hoy, 'hasta': hoy, 'tipo': 'TODOS'}
+
+    def get(self, **extra):
+        return self.client.get(reverse('resumen_financiero'), {**self.q, **extra})
+
+    def test_totales_y_desglose_por_metodo(self):
+        r = self.get()
+        self.assertEqual(r.context['total_particulares'], Decimal('240000'))
+        self.assertEqual(r.context['total_cuotas_eps'], Decimal('10000'))
+        self.assertEqual(r.context['total_eps'], Decimal('150000'))
+        self.assertEqual(r.context['total_ingresos'], Decimal('400000'))
+        self.assertEqual(r.context['promedio_consulta'], 80000)
+        m = {x['nombre']: x for x in r.context['por_metodo']}
+        self.assertEqual((m['Efectivo']['cantidad'], m['Efectivo']['total']), (2, Decimal('85000')))
+        self.assertEqual((m['Tarjeta']['cantidad'], m['Tarjeta']['total']), (2, Decimal('85000')))
+        self.assertEqual((m['Transferencia']['cantidad'], m['Transferencia']['total']), (1, Decimal('80000')))
+        self.assertEqual(sum(x['total'] for x in r.context['por_metodo']), r.context['total_cobrado'])
+        self.assertEqual(r.context['efectivo_total'], Decimal('85000'))
+
+    def test_el_listado_muestra_los_datos_de_cada_metodo(self):
+        r = self.get()
+        for t in ('PAG-', 'ATN-', 'Crédito Visa ····4321', 'Aprob. APR998', 'Nequi · Ref. REF-55',
+                  'Recibido $100.000 · Devuelto $20.000', 'Débito Mastercard ····1111', 'Rad./Aut. RAD-1'):
+            self.assertContains(r, t)
+
+    def test_eps_sin_radicar_se_advierte(self):
+        r = self.get()
+        self.assertEqual(r.context['eps_sin_radicar'], 1)
+        self.assertContains(r, 'sin número de radicado')
+        por_eps = {e['eps']: e for e in r.context['por_eps']}
+        self.assertEqual(por_eps['Nueva EPS']['sin_radicar'], 1)
+        self.assertEqual(por_eps['EPS Sura']['sin_radicar'], 0)
+
+    def test_filtros_por_metodo_tipo_y_medico(self):
+        self.assertEqual(self.get(metodo='TRANSFERENCIA').context['n_total'], 1)
+        self.assertEqual(self.get(metodo='EFECTIVO').context['n_total'], 2)
+        self.assertEqual(self.get(tipo='EPS').context['n_total'], 2)
+        self.assertEqual(self.get(tipo='PARTICULAR').context['total_eps'], 0)
+        self.assertEqual(self.get(medico=str(self.medico.pk)).context['n_total'], 5)
+        otro = crear_usuario('otro', Usuario.Rol.MEDICO)
+        self.assertEqual(self.get(medico=str(otro.pk)).context['n_total'], 0)
+        r = self.get(medico='abc')
+        self.assertContains(r, 'is-invalid')
+
+    def test_desglose_por_medico_y_por_dia(self):
+        r = self.get()
+        self.assertEqual(len(r.context['por_medico']), 1)
+        self.assertEqual(r.context['por_medico'][0]['ingresos'], Decimal('400000'))
+        self.assertEqual(r.context['por_dia'][0]['consultas'], 5)
+
+    def test_detalle_del_pago_para_el_administrador(self):
+        r = self.client.get(reverse('detalle_pago_admin', args=[self.pago_tj.pk]))
+        for t in ('Visa', '4321', 'APR998', 'Crédito'):
+            self.assertContains(r, t)
+        r = self.client.get(reverse('detalle_pago_admin', args=[self.pago_ef.pk]))
+        self.assertContains(r, '$100.000')
+        self.assertContains(r, '$20.000')
+        r = self.client.get(reverse('detalle_pago_admin', args=[self.pago_tr.pk]))
+        self.assertContains(r, 'REF-55')
+        self.assertContains(r, 'Pagó por QR')
+
+    def test_detalle_de_la_atencion_eps(self):
+        r = self.client.get(reverse('detalle_atencion_eps_admin', args=[self.eps_rad.pk]))
+        for t in ('EPS Sura', 'AUT1', 'RAD-1', '$75.000'):
+            self.assertContains(r, t)
+        r = self.client.get(reverse('detalle_atencion_eps_admin', args=[self.eps_sin.pk]))
+        self.assertContains(r, 'Sin radicar')
+
+    def test_solo_el_administrador_ve_los_detalles(self):
+        urls = [reverse('detalle_pago_admin', args=[self.pago_ef.pk]),
+                reverse('detalle_atencion_eps_admin', args=[self.eps_rad.pk]), reverse('resumen_financiero')]
+        for usuario in (self.recep, self.medico):
+            self.entrar(usuario)
+            for u in urls:
+                self.assertEqual(self.client.get(u).status_code, 302, u)
+        self.assertEqual(self.client.get(reverse('detalle_pago_admin', args=[9999])).status_code, 302)
+        self.entrar(self.admin)
+        self.assertEqual(self.client.get(reverse('detalle_pago_admin', args=[9999])).status_code, 404)

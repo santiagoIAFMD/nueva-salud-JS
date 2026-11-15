@@ -8,8 +8,9 @@ from pacientes.models import Paciente
 from pacientes.views import _normalizar
 from usuarios.models import Usuario
 
-from .forms import AtencionEPSForm, FiltroRegistrosForm, PagoForm, RangoFechasForm
+from .forms import AtencionEPSForm, FiltroRegistrosForm, PagoForm, RangoFechasForm, ResumenFinancieroForm
 from .models import AtencionEPS, Pago
+from .resumen import construir_resumen
 from .permisos import rol_requerido
 from .tarifas import cuota_moderadora, tarifa_consulta, valor_a_facturar_eps
 from .templatetags.pesos import formato_pesos as _formato_pesos
@@ -224,83 +225,55 @@ def registros_facturacion(request):
 @solo_administrador
 def resumen_financiero(request):
     """
-    RF-16 / Sprint 3: consolidado de ingresos en un rango de fechas.
-    Diferencia particulares y atenciones facturables a EPS.
-    Permite filtrar por tipo e imprimir el consolidado.
+    RF-19: consolidado de ingresos en un rango de fechas, diferenciando particulares y
+    facturables a EPS, con desglose por método de pago, EPS, médico y día, y detalle de cada cobro.
     """
     hoy = timezone.localdate()
-    if request.GET.get('desde') or request.GET.get('hasta') or request.GET.get('tipo'):
-        form = RangoFechasForm(request.GET)
+    if any(request.GET.get(k) for k in ('desde', 'hasta', 'tipo', 'metodo', 'medico')):
+        form = ResumenFinancieroForm(request.GET)
     else:
-        form = RangoFechasForm({
-            'desde': hoy.replace(day=1).isoformat(),
-            'hasta': hoy.isoformat(),
-            'tipo': 'TODOS',
+        form = ResumenFinancieroForm({
+            'desde': hoy.replace(day=1).isoformat(), 'hasta': hoy.isoformat(), 'tipo': 'TODOS',
         })
 
     contexto = {'form': form, 'consultado': False}
-
     if form.is_valid():
-        desde = form.cleaned_data['desde']
-        hasta = form.cleaned_data['hasta']
-        tipo = form.cleaned_data.get('tipo') or 'TODOS'
-
-        pagos = Pago.objects.filter(
-            fecha_registro__date__gte=desde, fecha_registro__date__lte=hasta,
-        )
-        atenciones = AtencionEPS.objects.filter(
-            fecha_registro__date__gte=desde, fecha_registro__date__lte=hasta,
-        )
-
-        if tipo == 'PARTICULAR':
-            atenciones = AtencionEPS.objects.none()
-        elif tipo == 'EPS':
-            pagos = Pago.objects.none()
-
-        filas = [
-            {
-                'fecha': p.fecha_registro,
-                'tipo': 'Particular',
-                'valor': p.valor,
-                'a_eps': 0,
-            }
-            for p in pagos
-        ] + [
-            {
-                'fecha': a.fecha_registro,
-                'tipo': 'EPS',
-                'valor': a.cuota_moderadora,
-                'a_eps': a.valor_facturable,
-            }
-            for a in atenciones
-        ]
-        filas.sort(key=lambda f: f['fecha'])
-
-        total_cobrado = sum((f['valor'] for f in filas), 0)
-        total_eps = sum((f['a_eps'] for f in filas), 0)
-        total_ingresos = total_cobrado + total_eps
-
-        etiquetas_tipo = {
-            'TODOS': 'Todos los pacientes',
-            'PARTICULAR': 'Solo particulares',
-            'EPS': 'Solo EPS',
-        }
-
+        d = form.cleaned_data
+        tipo = d.get('tipo') or 'TODOS'
+        medico_id = int(d['medico']) if d.get('medico') else None
+        contexto.update(construir_resumen(d['desde'], d['hasta'], tipo, d.get('metodo') or '', medico_id))
         contexto.update({
-            'consultado': True,
-            'desde': desde,
-            'hasta': hasta,
-            'tipo': tipo,
-            'tipo_etiqueta': etiquetas_tipo.get(tipo, 'Todos'),
-            'filas': filas,
-            'total_cobrado': total_cobrado,
-            'total_eps': total_eps,
-            'total_ingresos': total_ingresos,
-            'total_particulares': sum((f['valor'] for f in filas if f['tipo'] == 'Particular'), 0),
-            'total_cuotas_eps': sum((f['valor'] for f in filas if f['tipo'] == 'EPS'), 0),
+            'consultado': True, 'desde': d['desde'], 'hasta': d['hasta'], 'tipo': tipo,
+            'tipo_etiqueta': {'TODOS': 'Todos los pacientes', 'PARTICULAR': 'Solo particulares', 'EPS': 'Solo EPS'}.get(tipo, 'Todos'),
+            'metodo_etiqueta': dict(form.fields['metodo'].choices).get(d.get('metodo') or '', 'Todos'),
+            'medico_etiqueta': dict(form.fields['medico'].choices).get(d.get('medico') or '', 'Todos'),
+            'generado_por': request.user, 'generado_en': timezone.now(),
         })
-
     return render(request, 'facturacion/resumen_financiero.html', contexto)
+
+
+@solo_administrador
+def detalle_pago_admin(request, pago_id):
+    """Detalle completo de un pago particular, para el administrador (solo lectura)."""
+    pago = get_object_or_404(
+        Pago.objects.select_related('consulta__paciente', 'consulta__medico', 'registrado_por'), pk=pago_id)
+    return render(request, 'facturacion/detalle_cobro_admin.html', {
+        'obj': pago, 'es_eps': False, 'codigo': pago.numero, 'metodo': pago.metodo_pago,
+        'metodo_txt': pago.get_metodo_pago_display(), 'valor': pago.valor,
+    })
+
+
+@solo_administrador
+def detalle_atencion_eps_admin(request, atencion_id):
+    """Detalle completo de una atención EPS, para el administrador (solo lectura)."""
+    a = get_object_or_404(
+        AtencionEPS.objects.select_related('consulta__paciente', 'consulta__medico', 'registrado_por'), pk=atencion_id)
+    return render(request, 'facturacion/detalle_cobro_admin.html', {
+        'obj': a, 'es_eps': True, 'codigo': a.codigo, 'metodo': a.metodo_pago_cuota,
+        'metodo_txt': a.get_metodo_pago_cuota_display() if a.metodo_pago_cuota else 'Sin cobro',
+        'valor': a.cuota_moderadora,
+    })
+
 
 @solo_recepcion
 def recibo_pago(request, pago_id):

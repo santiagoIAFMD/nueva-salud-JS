@@ -1,63 +1,39 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Actualizar Usuario</title>
-</head>
-<body>
-
-    <h1>Actualizar Usuario</h1>
-
-    {% if mensaje %}
-        <p>{{ mensaje }}</p>
+{% extends 'usuarios/base_dashboard.html' %}
+{% block title %}Actualizar médico - Nueva Salud JS{% endblock %}
+{% block rol_badge %}Administrador{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="fw-bold mb-0"><i class="bi bi-pencil-square text-primary me-2"></i>Actualizar datos del médico</h4>
+    <a href="{% url 'detalle_medico' medico.pk %}" class="btn btn-outline-secondary rounded-pill px-4"><i class="bi bi-arrow-left me-1"></i> Regresar</a>
+</div>
+<div class="card shadow-sm"><div class="card-body p-4">
+    <div class="row g-3 mb-3 p-3 bg-light rounded-3 small">
+        <div class="col-md-6"><span class="text-muted">Número de registro médico</span><div class="fw-semibold">{{ medico.registro_medico }}</div></div>
+        <div class="col-md-6"><span class="text-muted">Nombre de usuario</span><div class="fw-semibold">{{ medico.username }}</div></div>
+        <div class="col-12 text-muted">El registro médico y el usuario no se pueden modificar.</div>
+    </div>
+    {% if form.errors %}
+    <div class="alert alert-danger d-flex align-items-start gap-2 rounded-3" role="alert">
+        <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+        <div><strong>No se pudo actualizar.</strong> Corrige {{ form.errors|length }} campo{{ form.errors|length|pluralize }}:
+            <ul class="mb-0 mt-1 small">{% for campo in form %}{% if campo.errors %}<li><strong>{{ campo.label }}:</strong> {{ campo.errors.0 }}</li>{% endif %}{% endfor %}</ul>
+        </div>
+    </div>
     {% endif %}
-
-    <form method="POST">
-
+    <form method="post" novalidate data-validacion="tiempo-real">
         {% csrf_token %}
-
-        <label>Nombre o Documento:</label><br>
-        <input type="text" name="criterio"><br><br>
-
-        <input type="hidden" name="accion" value="buscar">
-
-        <button type="submit">
-            Buscar Usuario
-        </button>
-
+        <div class="row g-3">
+            <div class="col-md-6">{% include 'pacientes/_campo.html' with campo=form.nombre_completo %}</div>
+            <div class="col-md-6">{% include 'pacientes/_campo.html' with campo=form.especialidad %}</div>
+            <div class="col-md-6">{% include 'pacientes/_campo.html' with campo=form.telefono %}</div>
+            <div class="col-md-6">{% include 'pacientes/_campo.html' with campo=form.email %}</div>
+            <div class="col-md-6">{% include 'pacientes/_campo.html' with campo=form.password1 %}</div>
+            <div class="col-md-6">{% include 'pacientes/_campo.html' with campo=form.password2 %}</div>
+        </div>
+        <div class="d-flex justify-content-end gap-2 mt-4">
+            <a href="{% url 'detalle_medico' medico.pk %}" class="btn btn-outline-secondary rounded-pill px-4">Cancelar</a>
+            <button type="submit" class="btn btn-primary rounded-pill px-4"><i class="bi bi-check-lg me-1"></i> Guardar cambios</button>
+        </div>
     </form>
-
-    <br>
-
-    {% if usuario %}
-
-        <h2>Datos del Usuario</h2>
-
-        <form method="POST">
-
-            {% csrf_token %}
-
-            <input type="hidden" name="accion" value="actualizar">
-            <input type="hidden" name="idUsuario" value="{{ usuario.idUsuario }}">
-
-            <label>Documento:</label><br>
-            <input type="text" value="{{ usuario.idUsuario }}" disabled><br><br>
-
-            <label>Nombre:</label><br>
-            <input type="text" name="nombre" value="{{ usuario.nombre }}"><br><br>
-
-            <label>Correo:</label><br>
-            <input type="email" name="correo" value="{{ usuario.correo }}"><br><br>
-
-            <label>Contraseña:</label><br>
-            <input type="password" name="contrasena" value="{{ usuario.contrasena }}"><br><br>
-
-            <button type="submit">
-                Actualizar Usuario
-            </button>
-
-        </form>
-
-    {% endif %}
-
-</body>
-</html>
+</div></div>
+{% endblock %}

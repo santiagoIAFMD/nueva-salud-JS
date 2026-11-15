@@ -42,6 +42,12 @@
             <div class="col-md-3">
                 {% include 'pacientes/_campo.html' with campo=form.tipo %}
             </div>
+            <div class="col-md-3">
+                {% include 'pacientes/_campo.html' with campo=form.metodo %}
+            </div>
+            <div class="col-md-3">
+                {% include 'pacientes/_campo.html' with campo=form.medico %}
+            </div>
             <div class="col-md-3 d-flex align-items-end" style="min-height: 4.6rem;">
                 <button type="submit" class="btn btn-primary rounded-pill px-4">
                     <i class="bi bi-search me-1"></i> Consultar
@@ -56,120 +62,144 @@
     <div class="d-none d-print-block mb-3">
         <h3 class="fw-bold mb-0">Nueva Salud JS</h3>
         <div class="text-muted">Consolidado de ingresos</div>
-        <div class="small">
-            Período: {{ desde|date:"d/m/Y" }} — {{ hasta|date:"d/m/Y" }}
-            · Filtro: {{ tipo_etiqueta }}
-        </div>
+        <div class="small">Período: {{ desde|date:"d/m/Y" }} — {{ hasta|date:"d/m/Y" }} · Pacientes: {{ tipo_etiqueta }} · Método: {{ metodo_etiqueta }} · Médico: {{ medico_etiqueta }}</div>
+        <div class="small text-muted">Generado por {{ generado_por.get_full_name|default:generado_por.username }} el {{ generado_en|date:"d/m/Y H:i" }}</div>
     </div>
 
     <p class="text-muted small mb-3 no-imprimir">
         Período: <strong>{{ desde|date:"d/m/Y" }}</strong> al <strong>{{ hasta|date:"d/m/Y" }}</strong>
-        · Filtro: <strong>{{ tipo_etiqueta }}</strong>
+        · Pacientes: <strong>{{ tipo_etiqueta }}</strong> · Método: <strong>{{ metodo_etiqueta }}</strong> · Médico: <strong>{{ medico_etiqueta }}</strong>
     </p>
 
+    {% if eps_sin_radicar %}
+    <div class="alert alert-warning d-flex align-items-center gap-2 rounded-3 no-imprimir" role="alert">
+        <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+        <span><strong>{{ eps_sin_radicar }}</strong> atención{{ eps_sin_radicar|pluralize:"es" }} EPS sin número de radicado: aún no se puede{{ eps_sin_radicar|pluralize:"n" }} cobrar a la EPS.</span>
+    </div>
+    {% endif %}
+
     <div class="row g-3 mb-4">
-        {% if tipo == 'TODOS' or tipo == 'PARTICULAR' %}
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Total consultas particulares</div>
-                    <div class="fs-4 fw-bold">{{ total_particulares|pesos }}</div>
-                </div>
-            </div>
-        </div>
-        {% endif %}
-        {% if tipo == 'TODOS' or tipo == 'EPS' %}
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Cuotas moderadoras cobradas (EPS)</div>
-                    <div class="fs-4 fw-bold">{{ total_cuotas_eps|pesos }}</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Total facturable a EPS</div>
-                    <div class="fs-4 fw-bold text-info">{{ total_eps|pesos }}</div>
-                </div>
-            </div>
-        </div>
-        {% endif %}
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm h-100 bg-success-subtle">
-                <div class="card-body">
-                    <div class="text-muted small">Total de ingresos del período</div>
-                    <div class="fs-4 fw-bold text-success">{{ total_ingresos|pesos }}</div>
-                </div>
-            </div>
-        </div>
+        <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100 bg-success-subtle"><div class="card-body">
+            <div class="text-muted small">Total de ingresos</div>
+            <div class="fs-4 fw-bold text-success">{{ total_ingresos|pesos }}</div>
+            <div class="small text-muted">{{ n_total }} atención{{ n_total|pluralize:"es" }}</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small">Cobrado en recepción</div>
+            <div class="fs-4 fw-bold">{{ total_cobrado|pesos }}</div>
+            <div class="small text-muted">Particulares + cuotas EPS</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small">Facturable a EPS</div>
+            <div class="fs-4 fw-bold text-info">{{ total_eps|pesos }}</div>
+            <div class="small text-muted">{{ n_eps }} atención{{ n_eps|pluralize:"es" }} EPS</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small">Promedio por atención</div>
+            <div class="fs-4 fw-bold">{{ promedio_consulta|pesos }}</div>
+            <div class="small text-muted">Ingreso total / atenciones</div></div></div></div>
+        <div class="col-md-6"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small">Consultas particulares</div>
+            <div class="fs-5 fw-bold">{{ total_particulares|pesos }} <span class="fs-6 fw-normal text-muted">· {{ n_particulares }} consulta{{ n_particulares|pluralize }}</span></div></div></div></div>
+        <div class="col-md-6"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small">Cuotas moderadoras cobradas (EPS)</div>
+            <div class="fs-5 fw-bold">{{ total_cuotas_eps|pesos }} <span class="fs-6 fw-normal text-muted">· {{ n_eps }} atención{{ n_eps|pluralize:"es" }}</span></div></div></div></div>
     </div>
 
+    {% if filas %}
+    <div class="row g-3 mb-4">
+        <div class="col-lg-6"><div class="card shadow-sm h-100"><div class="card-body">
+            <h6 class="fw-bold"><i class="bi bi-wallet2 me-1"></i>Recaudo por método de pago</h6>
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>Método</th><th class="text-end">Cobros</th><th class="text-end">Total</th><th style="width:30%">%</th></tr></thead>
+                <tbody>
+                {% for m in por_metodo %}
+                <tr><td>{{ m.nombre }}</td><td class="text-end">{{ m.cantidad }}</td><td class="text-end">{{ m.total|pesos }}</td>
+                    <td><div class="progress" style="height:8px"><div class="progress-bar bg-success" style="width: {{ m.porcentaje }}%"></div></div><span class="small text-muted">{{ m.porcentaje }}%</span></td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            {% if n_sin_cobro %}<div class="small text-muted mt-2">{{ n_sin_cobro }} atención{{ n_sin_cobro|pluralize:"es" }} EPS sin cuota moderadora.</div>{% endif %}
+            <div class="small mt-2"><i class="bi bi-cash-coin me-1"></i>Efectivo que debe haber en caja: <strong>{{ efectivo_total|pesos }}</strong> ({{ efectivo_n }} cobro{{ efectivo_n|pluralize }}, ya descontado el vuelto).</div>
+        </div></div></div>
+        <div class="col-lg-6"><div class="card shadow-sm h-100"><div class="card-body">
+            <h6 class="fw-bold"><i class="bi bi-building me-1"></i>Por cobrar a las EPS</h6>
+            {% if por_eps %}
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>EPS</th><th class="text-end">Atenc.</th><th class="text-end">Cuotas</th><th class="text-end">A facturar</th><th class="text-end">Sin radicar</th></tr></thead>
+                <tbody>
+                {% for e in por_eps %}
+                <tr><td>{{ e.eps }}</td><td class="text-end">{{ e.atenciones }}</td><td class="text-end">{{ e.cuotas|pesos }}</td><td class="text-end fw-semibold">{{ e.facturable|pesos }}</td>
+                    <td class="text-end">{% if e.sin_radicar %}<span class="badge bg-warning text-dark">{{ e.sin_radicar }}</span>{% else %}<i class="bi bi-check-circle text-success"></i>{% endif %}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            {% else %}<p class="text-muted small mb-0">No hay atenciones EPS en este filtro.</p>{% endif %}
+        </div></div></div>
+        <div class="col-lg-6"><div class="card shadow-sm h-100"><div class="card-body">
+            <h6 class="fw-bold"><i class="bi bi-person-badge me-1"></i>Por médico</h6>
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>Médico</th><th class="text-end">Consultas</th><th class="text-end">Partic.</th><th class="text-end">EPS</th><th class="text-end">Ingresos</th></tr></thead>
+                <tbody>
+                {% for m in por_medico %}
+                <tr><td>{{ m.medico }}</td><td class="text-end">{{ m.consultas }}</td><td class="text-end">{{ m.particulares }}</td><td class="text-end">{{ m.eps }}</td><td class="text-end fw-semibold">{{ m.ingresos|pesos }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div></div></div>
+        <div class="col-lg-6"><div class="card shadow-sm h-100"><div class="card-body">
+            <h6 class="fw-bold"><i class="bi bi-calendar3 me-1"></i>Ingresos por día</h6>
+            <table class="table table-sm align-middle mb-0">
+                <tbody>
+                {% for d in por_dia %}
+                <tr><td style="width:90px">{{ d.fecha|date:"d/m/Y" }}</td>
+                    <td><div class="progress" style="height:10px"><div class="progress-bar" style="width: {{ d.ancho }}%"></div></div></td>
+                    <td class="text-end" style="width:110px">{{ d.total|pesos }}</td><td class="text-end text-muted small" style="width:60px">{{ d.consultas }} at.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div></div></div>
+    </div>
+    {% endif %}
+
+    <h6 class="fw-bold mb-2"><i class="bi bi-list-ul me-1"></i>Detalle de cobros</h6>
     <div class="card shadow-sm">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+            <table class="table table-hover align-middle mb-0 small">
                 <thead class="table-light">
                     <tr>
-                        <th>Fecha</th>
-                        <th>Tipo de paciente</th>
-                        <th class="text-end">Valor cobrado en recepción</th>
-                        <th class="text-end">Facturable a EPS</th>
+                        <th>Código</th><th>Fecha</th><th>Paciente</th><th>Médico</th><th>Tipo</th><th>Método de pago</th>
+                        <th class="text-end">Cobrado</th><th class="text-end">A EPS</th><th>Registró</th><th class="no-imprimir"></th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for f in filas %}
                     <tr>
+                        <td class="fw-semibold">{{ f.codigo }}</td>
                         <td>{{ f.fecha|date:"d/m/Y H:i" }}</td>
-                        <td>
-                            {% if f.tipo == 'EPS' %}
-                            <span class="badge bg-info">EPS</span>
-                            {% else %}
-                            <span class="badge bg-secondary">Particular</span>
-                            {% endif %}
-                        </td>
+                        <td>{{ f.paciente }}<div class="text-muted">{{ f.documento }}</div></td>
+                        <td>{{ f.medico }}</td>
+                        <td>{% if f.tipo == 'EPS' %}<span class="badge bg-info">EPS</span><div class="text-muted">{{ f.eps }}</div>{% else %}<span class="badge bg-secondary">Particular</span>{% endif %}</td>
+                        <td>{{ f.metodo_txt }}{% if f.detalle_metodo %}<div class="text-muted">{{ f.detalle_metodo }}</div>{% endif %}</td>
                         <td class="text-end">{{ f.valor|pesos }}</td>
-                        <td class="text-end">{% if f.a_eps %}{{ f.a_eps|pesos }}{% else %}—{% endif %}</td>
+                        <td class="text-end">{% if f.a_eps %}{{ f.a_eps|pesos }}{% else %}—{% endif %}
+                            {% if f.tipo == 'EPS' %}<div class="text-muted">{% if f.referencia_eps %}Rad./Aut. {{ f.referencia_eps }}{% else %}<span class="text-warning">Sin radicar</span>{% endif %}</div>{% endif %}</td>
+                        <td>{{ f.registrado_por }}</td>
+                        <td class="no-imprimir text-end">
+                            {% if f.tipo == 'EPS' %}<a href="{% url 'detalle_atencion_eps_admin' f.pk %}" class="btn btn-sm btn-outline-primary rounded-pill">Detalle</a>
+                            {% else %}<a href="{% url 'detalle_pago_admin' f.pk %}" class="btn btn-sm btn-outline-primary rounded-pill">Detalle</a>{% endif %}
+                        </td>
                     </tr>
                     {% empty %}
-                    <tr>
-                        <td colspan="4" class="text-center text-muted py-4">
-                            No hay registros en este período con el filtro seleccionado.
-                        </td>
-                    </tr>
+                    <tr><td colspan="10" class="text-center text-muted py-4">No hay registros en este período con los filtros seleccionados.</td></tr>
                     {% endfor %}
                 </tbody>
                 {% if filas %}
                 <tfoot class="table-light">
-                    <tr>
-                        <th colspan="2" class="text-end">Totales</th>
-                        <th class="text-end">{{ total_cobrado|pesos }}</th>
-                        <th class="text-end">{{ total_eps|pesos }}</th>
-                    </tr>
-                    <tr>
-                        <th colspan="3" class="text-end">Total de ingresos del período</th>
-                        <th class="text-end">{{ total_ingresos|pesos }}</th>
-                    </tr>
+                    <tr><th colspan="6" class="text-end">Totales</th><th class="text-end">{{ total_cobrado|pesos }}</th><th class="text-end">{{ total_eps|pesos }}</th><th colspan="2"></th></tr>
+                    <tr><th colspan="7" class="text-end">Total de ingresos del período</th><th class="text-end">{{ total_ingresos|pesos }}</th><th colspan="2"></th></tr>
                 </tfoot>
                 {% endif %}
             </table>
         </div>
     </div>
-
-    {% if filas %}
-    <p class="text-muted small mt-2 mb-0">
-        {% if tipo == 'TODOS' %}
-        Del total, <strong>{{ total_cobrado|pesos }}</strong> se cobró en recepción
-        (particulares: {{ total_particulares|pesos }} · cuotas EPS: {{ total_cuotas_eps|pesos }})
-        y <strong>{{ total_eps|pesos }}</strong> se factura a las EPS.
-        {% elif tipo == 'PARTICULAR' %}
-        Todo el total corresponde a consultas de pacientes particulares cobradas en recepción.
-        {% else %}
-        En recepción se cobraron <strong>{{ total_cuotas_eps|pesos }}</strong> de cuotas moderadoras
-        y se factura a las EPS <strong>{{ total_eps|pesos }}</strong>.
-        {% endif %}
-    </p>
-    {% endif %}
 </div>
 {% endif %}
 

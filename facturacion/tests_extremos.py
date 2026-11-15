@@ -63,14 +63,14 @@ class CasosExtremosTests(TestCase):
     def test_el_valor_no_se_puede_manipular_por_la_url_ni_el_formulario(self):
         self.client.force_login(self.recep)
         self.client.post(reverse('registrar_pago', args=[self.c_part.pk]),
-                         {'metodo_pago': 'EFECTIVO', 'valor': '1', 'registrado_por': self.admin.pk})
+                         {'metodo_pago': 'EFECTIVO', 'valor_recibido': '80000', 'valor': '1', 'registrado_por': self.admin.pk})
         pago = Pago.objects.get()
         self.assertEqual(pago.valor, Decimal('80000'))
         self.assertEqual(pago.registrado_por, self.recep)
 
     def test_cambiar_la_tarifa_no_modifica_pagos_ya_registrados(self):
         self.client.force_login(self.recep)
-        self.client.post(reverse('registrar_pago', args=[self.c_part.pk]), {'metodo_pago': 'EFECTIVO'})
+        self.client.post(reverse('registrar_pago', args=[self.c_part.pk]), {'metodo_pago': 'EFECTIVO', 'valor_recibido': '80000'})
         with override_settings(TARIFA_CONSULTA=200000):
             self.assertEqual(Pago.objects.get().valor, Decimal('80000'))
 
@@ -83,8 +83,8 @@ class CasosExtremosTests(TestCase):
     def test_otros_roles_no_pueden_cobrar(self):
         for usuario in (self.medico, self.admin):
             self.client.force_login(usuario)
-            self.client.post(reverse('registrar_pago', args=[self.c_part.pk]), {'metodo_pago': 'EFECTIVO'})
-            self.client.post(reverse('registrar_atencion_eps', args=[self.c_eps.pk]), {'metodo_pago_cuota': 'EFECTIVO'})
+            self.client.post(reverse('registrar_pago', args=[self.c_part.pk]), {'metodo_pago': 'EFECTIVO', 'valor_recibido': '80000'})
+            self.client.post(reverse('registrar_atencion_eps', args=[self.c_eps.pk]), {'metodo_pago_cuota': 'EFECTIVO', 'valor_recibido': '5000'})
         self.assertFalse(Pago.objects.exists() or AtencionEPS.objects.exists())
 
     def test_metodo_con_espacios_o_mayusculas_distintas_se_rechaza(self):
@@ -97,7 +97,7 @@ class CasosExtremosTests(TestCase):
     def test_observaciones_con_html_se_escapan_en_registros(self):
         self.client.force_login(self.recep)
         self.client.post(reverse('registrar_pago', args=[self.c_part.pk]),
-                         {'metodo_pago': 'EFECTIVO', 'observaciones': '<script>alert(1)</script>'})
+                         {'metodo_pago': 'EFECTIVO', 'valor_recibido': '80000', 'observaciones': '<script>alert(1)</script>'})
         r = self.client.get(reverse('registros_facturacion'))
         self.assertNotContains(r, '<script>alert(1)</script>')
 
@@ -114,8 +114,8 @@ class CasosExtremosTests(TestCase):
 
     def test_resumen_combinado_cuadra_con_los_registros(self):
         self.client.force_login(self.recep)
-        self.client.post(reverse('registrar_pago', args=[self.c_part.pk]), {'metodo_pago': 'TARJETA'})
-        self.client.post(reverse('registrar_atencion_eps', args=[self.c_eps.pk]), {'metodo_pago_cuota': 'EFECTIVO'})
+        self.client.post(reverse('registrar_pago', args=[self.c_part.pk]), {'metodo_pago': 'TARJETA', 'tipo_tarjeta': 'CREDITO', 'franquicia': 'VISA', 'ultimos_digitos': '1234', 'numero_aprobacion': 'AP123'})
+        self.client.post(reverse('registrar_atencion_eps', args=[self.c_eps.pk]), {'metodo_pago_cuota': 'EFECTIVO', 'valor_recibido': '5000'})
         self.client.force_login(self.admin)
         hoy = timezone.localdate().isoformat()
         r = self.client.get(reverse('resumen_financiero'), {'desde': hoy, 'hasta': hoy})
@@ -125,20 +125,18 @@ class CasosExtremosTests(TestCase):
         self.assertEqual(len(r.context['filas']), 2)
 
     # --- impresión selectiva
-    def test_id_enorme_en_la_seleccion_no_rompe_la_pagina(self):
+    def test_fechas_raras_en_el_rango_no_rompen_la_pagina(self):
         self.client.force_login(self.medico)
         url = reverse('imprimir_historia', args=[self.eps.pk])
-        for ids in (['9' * 40], ['-1'], ['1.5'], [''], ['0'], ['²'], ['٣'], ['１２']):
-            r = self.client.get(url, {'seleccion': '1', 'consultas': ids})
-            self.assertIn(r.status_code, (200, 302), ids)
-        r = self.client.get(url, {'seleccion': '1', 'consultas': ['9' * 40, self.c_eps.pk]})
-        self.assertContains(r, 'Dolor')
+        for valor in ('9' * 40, '-1', '1.5', '²', '٣', '１２', '2026-02-30', '<script>'):
+            r = self.client.get(url, {'desde': valor})
+            self.assertIn(r.status_code, (200, 302), valor)
 
-    def test_consulta_repetida_en_la_seleccion_sale_una_sola_vez(self):
+    def test_rango_que_incluye_la_consulta(self):
         self.client.force_login(self.medico)
-        r = self.client.get(reverse('imprimir_historia', args=[self.eps.pk]),
-                            {'seleccion': '1', 'consultas': [self.c_eps.pk] * 3})
-        self.assertContains(r, '1 de 1 consultas seleccionadas')
+        hoy = timezone.localdate().isoformat()
+        r = self.client.get(reverse('imprimir_historia', args=[self.eps.pk]), {'desde': hoy, 'hasta': hoy})
+        self.assertContains(r, 'Dolor')
         self.assertEqual(r.content.decode().count('Motivo de consulta'), 1)
 
     def test_texto_html_en_la_consulta_se_escapa_al_imprimir(self):
@@ -154,7 +152,7 @@ class CasosExtremosTests(TestCase):
         for usuario in (self.recep, self.admin):
             self.client.force_login(usuario)
             r = self.client.get(reverse('imprimir_historia', args=[self.eps.pk]),
-                                {'seleccion': '1', 'consultas': [self.c_eps.pk]})
+                                {'desde': '2020-01-01'})
             self.assertEqual(r.status_code, 302)
             self.assertNotIn('imprimir', r.url)
 

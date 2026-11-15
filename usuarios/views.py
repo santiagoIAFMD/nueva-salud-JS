@@ -49,8 +49,12 @@ def login_view(request):
             # Distinguir si el usuario no existe o la contraseña es incorrecta
             from django.contrib.auth import get_user_model
             User = get_user_model()
-            if not User.objects.filter(username=username).exists():
+            existente = User.objects.filter(username=username).first()
+            if existente is None:
                 error_username = 'El usuario ingresado no existe.'
+            elif not existente.is_active and existente.check_password(password):
+                # Django no autentica a un usuario inactivo (RF-24): se avisa el motivo real.
+                error_username = 'Esta cuenta está inactiva. Contacte al administrador.'
             else:
                 error_password = 'La contraseña es incorrecta.'
 

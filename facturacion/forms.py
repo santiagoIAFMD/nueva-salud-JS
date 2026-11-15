@@ -367,6 +367,26 @@ class RangoFechasForm(ResaltarErroresMixin, forms.Form):
             self.add_error('hasta', 'La fecha final no puede ser anterior a la fecha de inicio.')
         return datos
 
+class ResumenFinancieroForm(RangoFechasForm):
+    """Filtros del resumen financiero del administrador: fechas, tipo de paciente, método y médico."""
+
+    metodo = forms.ChoiceField(
+        label='Método de pago', required=False,
+        choices=[('', 'Todos'), ('EFECTIVO', 'Efectivo'), ('TARJETA', 'Tarjeta'), ('TRANSFERENCIA', 'Transferencia')],
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    medico = forms.ChoiceField(
+        label='Médico', required=False, widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from usuarios.models import Usuario
+        self.fields['medico'].choices = [('', 'Todos')] + [
+            (str(m.pk), m.get_full_name() or m.username)
+            for m in Usuario.objects.filter(rol=Usuario.Rol.MEDICO).order_by('first_name', 'last_name')
+        ]
+
 
 class FiltroRegistrosForm(ResaltarErroresMixin, forms.Form):
     """Filtros opcionales del listado de pagos y atenciones: paciente (documento o nombre) y fechas."""

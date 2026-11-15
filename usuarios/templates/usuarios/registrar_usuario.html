@@ -1,37 +1,37 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Registrar Usuario</title>
-</head>
-<body>
-
-    <h1>Registrar Usuario</h1>
-
-    {% if mensaje %}
-        <p>{{ mensaje }}</p>
+{% extends 'usuarios/base_dashboard.html' %}
+{% block title %}Registrar médico - Nueva Salud JS{% endblock %}
+{% block rol_badge %}Administrador{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="fw-bold mb-0"><i class="bi bi-person-plus text-primary me-2"></i>Registrar médico nuevo</h4>
+    <a href="{% url 'consultar_medicos' %}" class="btn btn-outline-secondary rounded-pill px-4"><i class="bi bi-arrow-left me-1"></i> Regresar</a>
+</div>
+<div class="card shadow-sm"><div class="card-body p-4">
+    {% if form.errors %}
+    <div class="alert alert-danger d-flex align-items-start gap-2 rounded-3" role="alert">
+        <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+        <div><strong>No se pudo registrar al médico.</strong> Corrige {{ form.errors|length }} campo{{ form.errors|length|pluralize }} marcado{{ form.errors|length|pluralize }} en rojo:
+            <ul class="mb-0 mt-1 small">{% for campo in form %}{% if campo.errors %}<li><strong>{{ campo.label }}:</strong> {{ campo.errors.0 }}</li>{% endif %}{% endfor %}</ul>
+        </div>
+    </div>
     {% endif %}
-
-    <form method="POST">
-
+    <form method="post" novalidate data-validacion="tiempo-real">
         {% csrf_token %}
-
-        <label>Documento:</label><br>
-        <input type="text" name="idUsuario"><br><br>
-
-        <label>Nombre:</label><br>
-        <input type="text" name="nombre"><br><br>
-
-        <label>Correo:</label><br>
-        <input type="email" name="correo"><br><br>
-
-        <label>Contraseña:</label><br>
-        <input type="password" name="contrasena"><br><br>
-
-        <button type="submit">
-            Registrar Usuario
-        </button>
-
+        <p class="text-muted small mb-3">Los campos con <span class="text-danger">*</span> son obligatorios. El médico tendrá rol «Médico».</p>
+        <div class="row g-3">
+            <div class="col-md-6">{% include 'pacientes/_campo.html' with campo=form.nombre_completo %}</div>
+            <div class="col-md-6">{% include 'pacientes/_campo.html' with campo=form.registro_medico %}</div>
+            <div class="col-md-6">{% include 'pacientes/_campo.html' with campo=form.especialidad %}</div>
+            <div class="col-md-6">{% include 'pacientes/_campo.html' with campo=form.telefono %}</div>
+            <div class="col-md-6">{% include 'pacientes/_campo.html' with campo=form.email %}</div>
+            <div class="col-md-6">{% include 'pacientes/_campo.html' with campo=form.username %}</div>
+            <div class="col-md-6">{% include 'pacientes/_campo.html' with campo=form.password1 %}</div>
+            <div class="col-md-6">{% include 'pacientes/_campo.html' with campo=form.password2 %}</div>
+        </div>
+        <div class="d-flex justify-content-end gap-2 mt-4">
+            <a href="{% url 'consultar_medicos' %}" class="btn btn-outline-secondary rounded-pill px-4">Cancelar</a>
+            <button type="submit" class="btn btn-primary rounded-pill px-4"><i class="bi bi-check-lg me-1"></i> Registrar médico</button>
+        </div>
     </form>
-
-</body>
-</html>
+</div></div>
+{% endblock %}

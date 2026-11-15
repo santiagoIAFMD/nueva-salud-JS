@@ -1,0 +1,53 @@
+{% extends "usuarios/base_dashboard.html" %}
+{% load pesos %}
+{% block title %}{{ codigo }} - Nueva Salud JS{% endblock %}
+{% block rol_badge %}Administrador{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="fw-bold mb-0"><i class="bi bi-receipt-cutoff text-success me-2"></i>Detalle del cobro {{ codigo }}</h4>
+    <a href="javascript:history.back()" class="btn btn-outline-secondary rounded-pill px-4"><i class="bi bi-arrow-left me-1"></i> Regresar</a>
+</div>
+{% with c=obj.consulta %}
+<div class="row g-3">
+    <div class="col-lg-6"><div class="card shadow-sm h-100"><div class="card-body">
+        <h6 class="fw-bold mb-3">Atención</h6>
+        <dl class="row mb-0 small">
+            <dt class="col-5 text-muted">Tipo</dt><dd class="col-7">{% if es_eps %}Paciente EPS{% else %}Paciente particular{% endif %}</dd>
+            <dt class="col-5 text-muted">Paciente</dt><dd class="col-7">{{ c.paciente.nombre_completo }}</dd>
+            <dt class="col-5 text-muted">Documento</dt><dd class="col-7">{{ c.paciente.get_tipo_documento_display }} {{ c.paciente.numero_documento }}</dd>
+            <dt class="col-5 text-muted">Médico</dt><dd class="col-7">{{ c.medico.get_full_name|default:c.medico.username }}</dd>
+            <dt class="col-5 text-muted">Fecha de la consulta</dt><dd class="col-7">{{ c.fecha_consulta|date:"d/m/Y H:i" }}</dd>
+            <dt class="col-5 text-muted">Motivo</dt><dd class="col-7">{{ c.motivo|default:"—" }}</dd>
+            {% if es_eps %}
+            <dt class="col-5 text-muted">EPS</dt><dd class="col-7">{{ obj.eps }}</dd>
+            <dt class="col-5 text-muted">N.º de autorización</dt><dd class="col-7">{{ obj.numero_autorizacion|default:"—" }}</dd>
+            <dt class="col-5 text-muted">N.º de radicado</dt><dd class="col-7">{% if obj.numero_radicado %}{{ obj.numero_radicado }}{% else %}<span class="badge bg-warning text-dark">Sin radicar</span>{% endif %}</dd>
+            {% endif %}
+        </dl>
+    </div></div></div>
+    <div class="col-lg-6"><div class="card shadow-sm h-100"><div class="card-body">
+        <h6 class="fw-bold mb-3">Recaudo</h6>
+        <dl class="row mb-0 small">
+            <dt class="col-5 text-muted">{% if es_eps %}Cuota moderadora{% else %}Valor cobrado{% endif %}</dt><dd class="col-7 fw-bold fs-5">{{ valor|pesos }}</dd>
+            {% if es_eps %}<dt class="col-5 text-muted">Facturable a la EPS</dt><dd class="col-7 fw-bold text-info">{{ obj.valor_facturable|pesos }}</dd>{% endif %}
+            <dt class="col-5 text-muted">Método de pago</dt><dd class="col-7">{{ metodo_txt }}</dd>
+            {% if metodo == 'TARJETA' %}
+            <dt class="col-5 text-muted">Tipo de tarjeta</dt><dd class="col-7">{{ obj.get_tipo_tarjeta_display }}</dd>
+            <dt class="col-5 text-muted">Franquicia</dt><dd class="col-7">{{ obj.get_franquicia_display }}</dd>
+            <dt class="col-5 text-muted">Últimos 4 dígitos</dt><dd class="col-7">···· {{ obj.ultimos_digitos }}</dd>
+            <dt class="col-5 text-muted">N.º de aprobación</dt><dd class="col-7">{{ obj.numero_aprobacion }}</dd>
+            {% elif metodo == 'TRANSFERENCIA' %}
+            <dt class="col-5 text-muted">Entidad</dt><dd class="col-7">{{ obj.get_entidad_transferencia_display }}</dd>
+            <dt class="col-5 text-muted">N.º de referencia</dt><dd class="col-7">{{ obj.referencia_transferencia }}</dd>
+            {% elif metodo == 'EFECTIVO' %}
+            <dt class="col-5 text-muted">Valor recibido</dt><dd class="col-7">{{ obj.valor_recibido|pesos }}</dd>
+            <dt class="col-5 text-muted">Valor devuelto</dt><dd class="col-7">{{ obj.valor_devuelto|pesos }}</dd>
+            {% endif %}
+            <dt class="col-5 text-muted">Observaciones</dt><dd class="col-7">{{ obj.observaciones|default:"—" }}</dd>
+            <dt class="col-5 text-muted">Registrado por</dt><dd class="col-7">{{ obj.registrado_por.get_full_name|default:obj.registrado_por.username }}</dd>
+            <dt class="col-5 text-muted">Fecha de registro</dt><dd class="col-7">{{ obj.fecha_registro|date:"d/m/Y H:i" }}</dd>
+        </dl>
+    </div></div></div>
+</div>
+{% endwith %}
+{% endblock %}
