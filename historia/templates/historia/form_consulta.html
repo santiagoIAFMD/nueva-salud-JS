@@ -42,12 +42,39 @@
                 <div class="col-12">
                     {% include 'pacientes/_campo.html' with campo=form.sintomas %}
                 </div>
-                <div class="col-md-6">
-                    {% include 'pacientes/_campo.html' with campo=form.enfermedades %}
+
+                <div class="col-md-6 d-flex flex-column">
+                    <label class="form-label fw-semibold" for="buscar-enfermedad">Diagnósticos</label>
+                    <div id="fichas-enfermedad" class="d-flex flex-wrap gap-2 mb-2"></div>
+                    <div class="ac-wrap mb-2">
+                        <div id="ghost-enfermedad" class="ac-ghost" aria-hidden="true"></div>
+                        <input type="text" id="buscar-enfermedad" class="form-control ac-input"
+                               placeholder="Escribe para ver sugerencias..." autocomplete="off">
+                        <div id="lista-enfermedad" class="ac-lista d-none"></div>
+                    </div>
+                    <div class="form-text mb-2">Tab completa en azul. Enter elige. También puedes marcar la lista.</div>
+                    {{ form.enfermedades }}
+                    {% if form.enfermedades.errors %}
+                    <div class="text-danger small mt-1">{{ form.enfermedades.errors.0 }}</div>
+                    {% endif %}
                 </div>
-                <div class="col-md-6">
-                    {% include 'pacientes/_campo.html' with campo=form.medicamentos %}
+
+                <div class="col-md-6 d-flex flex-column">
+                    <label class="form-label fw-semibold" for="buscar-medicamento">Medicamentos</label>
+                    <div id="fichas-medicamento" class="d-flex flex-wrap gap-2 mb-2"></div>
+                    <div class="ac-wrap mb-2">
+                        <div id="ghost-medicamento" class="ac-ghost" aria-hidden="true"></div>
+                        <input type="text" id="buscar-medicamento" class="form-control ac-input"
+                               placeholder="Escribe para ver sugerencias..." autocomplete="off">
+                        <div id="lista-medicamento" class="ac-lista d-none"></div>
+                    </div>
+                    <div class="form-text mb-2">Tab completa en azul. Enter elige. También puedes marcar la lista.</div>
+                    {{ form.medicamentos }}
+                    {% if form.medicamentos.errors %}
+                    <div class="text-danger small mt-1">{{ form.medicamentos.errors.0 }}</div>
+                    {% endif %}
                 </div>
+
                 <div class="col-12">
                     {% include 'pacientes/_campo.html' with campo=form.tratamiento %}
                 </div>
@@ -64,4 +91,171 @@
         </form>
     </div>
 </div>
+
+<style>
+    .ac-wrap { position: relative; }
+    .ac-ghost {
+        position: absolute; left: 0; right: 0; top: 0; height: 38px;
+        padding: .375rem .75rem; line-height: 1.5; pointer-events: none;
+        white-space: pre; overflow: hidden; color: transparent;
+        border: 1px solid transparent;
+    }
+    .ac-ghost .resto { color: #6ea8fe; }
+    .ac-input { background: transparent; caret-color: #212529; position: relative; }
+    .ac-lista {
+        position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px);
+        background: #fff; border: 1px solid #dee2e6; border-radius: 12px;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, .12);
+        max-height: 240px; overflow-y: auto; padding: 4px;
+    }
+    .ac-item {
+        width: 100%; text-align: left; border: 0; background: transparent;
+        border-radius: 8px; padding: .45rem .7rem;
+    }
+    .ac-item.activo, .ac-item:hover { background: #e7f1ff; }
+    #id_enfermedades, #id_medicamentos { min-height: 180px; }
+</style>
+
+<script>
+(function () {
+    function normalizar(t) {
+        return (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+    function escapar(t) {
+        return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function activar(prefijo, selectId) {
+        var input = document.getElementById('buscar-' + prefijo);
+        var select = document.getElementById(selectId);
+        var lista = document.getElementById('lista-' + prefijo);
+        var ghost = document.getElementById('ghost-' + prefijo);
+        var fichas = document.getElementById('fichas-' + prefijo);
+        if (!input || !select || !lista || !ghost || !fichas) return;
+
+        var activas = [];
+        var indice = 0;
+
+        function cerrar() {
+            lista.classList.add('d-none');
+            lista.innerHTML = '';
+            activas = [];
+            indice = 0;
+        }
+
+        function pintarFichas() {
+            fichas.innerHTML = '';
+            Array.prototype.forEach.call(select.options, function (opt) {
+                if (!opt.selected) return;
+                var chip = document.createElement('span');
+                chip.className = 'badge text-bg-primary d-inline-flex align-items-center gap-2 py-2 px-3';
+                chip.appendChild(document.createTextNode(opt.textContent.trim()));
+                var x = document.createElement('button');
+                x.type = 'button';
+                x.className = 'btn-close btn-close-white';
+                x.style.fontSize = '.65rem';
+                x.addEventListener('click', function () {
+                    opt.selected = false;
+                    pintarFichas();
+                });
+                chip.appendChild(x);
+                fichas.appendChild(chip);
+            });
+        }
+
+        function elegir(opt) {
+            opt.selected = true;
+            opt.hidden = false;
+            input.value = '';
+            ghost.innerHTML = '';
+            cerrar();
+            pintarFichas();
+            input.focus();
+        }
+
+        function pintarLista() {
+            lista.innerHTML = '';
+            activas.forEach(function (opt, i) {
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'ac-item' + (i === indice ? ' activo' : '');
+                btn.textContent = opt.textContent.trim();
+                btn.addEventListener('mousedown', function (ev) {
+                    ev.preventDefault();
+                    elegir(opt);
+                });
+                lista.appendChild(btn);
+            });
+            lista.classList.toggle('d-none', activas.length === 0);
+            if (activas.length) {
+                var escrito = input.value;
+                var texto = activas[indice].textContent.trim();
+                var q = normalizar(escrito);
+                if (q && normalizar(texto).indexOf(q) === 0) {
+                    ghost.innerHTML = escapar(escrito) + '<span class="resto">' + escapar(texto.slice(escrito.length)) + '</span>';
+                } else {
+                    ghost.innerHTML = '';
+                }
+            } else {
+                ghost.innerHTML = '';
+            }
+        }
+
+        function buscar() {
+            var q = normalizar(input.value.trim());
+            activas = [];
+            indice = 0;
+            Array.prototype.forEach.call(select.options, function (opt) {
+                var coincide = !q || normalizar(opt.textContent).indexOf(q) !== -1;
+                opt.hidden = !coincide && !opt.selected;
+                if (q && !opt.selected && normalizar(opt.textContent).indexOf(q) !== -1 && activas.length < 8) {
+                    activas.push(opt);
+                }
+            });
+            activas.sort(function (a, b) {
+                var qa = normalizar(a.textContent).indexOf(q) === 0 ? 0 : 1;
+                var qb = normalizar(b.textContent).indexOf(q) === 0 ? 0 : 1;
+                return qa - qb;
+            });
+            if (!q) {
+                ghost.innerHTML = '';
+                cerrar();
+                return;
+            }
+            pintarLista();
+        }
+
+        input.addEventListener('input', buscar);
+        input.addEventListener('keydown', function (ev) {
+            if (!activas.length) return;
+            if (ev.key === 'ArrowDown') {
+                ev.preventDefault();
+                indice = (indice + 1) % activas.length;
+                pintarLista();
+            } else if (ev.key === 'ArrowUp') {
+                ev.preventDefault();
+                indice = (indice - 1 + activas.length) % activas.length;
+                pintarLista();
+            } else if ((ev.key === 'Tab' || ev.key === 'Enter') && input.value) {
+                ev.preventDefault();
+                elegir(activas[indice]);
+            } else if (ev.key === 'Escape') {
+                ghost.innerHTML = '';
+                cerrar();
+            }
+        });
+        select.addEventListener('change', pintarFichas);
+        document.addEventListener('click', function (ev) {
+            if (!lista.contains(ev.target) && ev.target !== input) {
+                ghost.innerHTML = '';
+                cerrar();
+            }
+        });
+        pintarFichas();
+    }
+
+    activar('enfermedad', 'id_enfermedades');
+    activar('medicamento', 'id_medicamentos');
+})();
+</script>
 {% endblock %}

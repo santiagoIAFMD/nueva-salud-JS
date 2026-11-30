@@ -19,7 +19,8 @@ class Enfermedad(models.Model):
 
 
 class Medicamento(models.Model):
-    """Catálogo de medicamentos (selección, no texto libre)."""
+    """Catálogo de medicamentos (selección, no texto libre). Código ATC de la OMS."""
+    codigo = models.CharField(max_length=20, blank=True, verbose_name='Código ATC')
     nombre = models.CharField(max_length=200, unique=True)
     presentacion = models.CharField(max_length=100, blank=True)
     activo = models.BooleanField(default=True)
@@ -30,8 +31,8 @@ class Medicamento(models.Model):
         ordering = ['nombre']
 
     def __str__(self):
-        if self.presentacion:
-            return f'{self.nombre} ({self.presentacion})'
-        return self.nombre
-
+        base = f'{self.nombre} ({self.presentacion})' if self.presentacion else self.nombre
+        if self.codigo:
+            return f'{self.codigo} - {base}'
+        return base
 
