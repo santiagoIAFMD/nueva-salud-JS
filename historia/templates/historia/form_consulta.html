@@ -164,14 +164,16 @@
         }
 
         function elegir(opt) {
-            opt.selected = true;
-            opt.hidden = false;
-            input.value = '';
-            ghost.innerHTML = '';
-            cerrar();
-            pintarFichas();
-            input.focus();
-        }
+    opt.selected = true;
+    Array.prototype.forEach.call(select.options, function (o) {
+        o.hidden = false;
+    });
+    input.value = '';
+    ghost.innerHTML = '';
+    cerrar();
+    pintarFichas();
+    input.focus();
+}
 
         function pintarLista() {
             lista.innerHTML = '';
