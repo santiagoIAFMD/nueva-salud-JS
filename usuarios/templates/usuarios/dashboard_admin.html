@@ -31,16 +31,32 @@
         </a>
     </div>
     <div class="col-md-4">
-        <div class="card h-100 border-0 shadow-sm">
-            <div class="card-body text-center p-4">
-                <div class="icon-box bg-info-subtle text-info mb-3">
-                    <i class="bi bi-capsule fs-3"></i>
+        <a href="{% url 'listado_medicamentos' %}" class="text-decoration-none text-dark">
+            <div class="card h-100 border-0 shadow-sm">
+                <div class="card-body text-center p-4">
+                    <div class="icon-box bg-info-subtle text-info mb-3">
+                        <i class="bi bi-capsule fs-3"></i>
+                    </div>
+                    <h5>Medicamentos</h5>
+                    <p class="text-muted small">Registrar medicamentos nuevos y consultar el catálogo</p>
+                    <span class="badge bg-primary">RF-29 / RF-30</span>
                 </div>
-                <h5>Medicamentos</h5>
-                <p class="text-muted small">Catálogo de medicamentos del consultorio</p>
-                <span class="badge bg-secondary">Próximamente (Sprint 4-5)</span>
             </div>
-        </div>
+        </a>
+    </div>
+    <div class="col-md-4">
+        <a href="{% url 'listado_enfermedades' %}" class="text-decoration-none text-dark">
+            <div class="card h-100 border-0 shadow-sm">
+                <div class="card-body text-center p-4">
+                    <div class="icon-box bg-warning-subtle text-warning mb-3">
+                        <i class="bi bi-clipboard2-pulse fs-3"></i>
+                    </div>
+                    <h5>Enfermedades</h5>
+                    <p class="text-muted small">Registrar enfermedades (CIE-10) y consultar el catálogo</p>
+                    <span class="badge bg-secondary">Mejora Sprint 4</span>
+                </div>
+            </div>
+        </a>
     </div>
 </div>
 {% endblock %}

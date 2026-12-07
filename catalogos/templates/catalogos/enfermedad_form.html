@@ -1,0 +1,31 @@
+{% extends "usuarios/base_dashboard.html" %}
+{% block title %}Registrar enfermedad - Nueva Salud JS{% endblock %}
+{% block rol_badge %}Administrador{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="fw-bold mb-0"><i class="bi bi-clipboard2-pulse text-primary me-2"></i>Registrar enfermedad nueva</h4>
+    <a href="{% url 'listado_enfermedades' %}" class="btn btn-outline-secondary rounded-pill px-4"><i class="bi bi-arrow-left me-1"></i> Regresar</a>
+</div>
+<div class="card shadow-sm"><div class="card-body p-4">
+    {% if form.errors %}
+    <div class="alert alert-danger d-flex align-items-start gap-2 rounded-3" role="alert">
+        <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+        <div><strong>No se pudo registrar la enfermedad.</strong> Corrige {{ form.errors|length }} campo{{ form.errors|length|pluralize }}:
+            <ul class="mb-0 mt-1 small">{% for campo in form %}{% if campo.errors %}<li><strong>{{ campo.label }}:</strong> {{ campo.errors.0 }}</li>{% endif %}{% endfor %}</ul>
+        </div>
+    </div>
+    {% endif %}
+    <form method="post" novalidate data-validacion="tiempo-real">
+        {% csrf_token %}
+        <p class="text-muted small mb-3">Los campos con <span class="text-danger">*</span> son obligatorios. La enfermedad queda disponible para el médico al registrar una consulta.</p>
+        <div class="row g-3">
+            <div class="col-md-4">{% include 'pacientes/_campo.html' with campo=form.codigo %}</div>
+            <div class="col-md-8">{% include 'pacientes/_campo.html' with campo=form.nombre %}</div>
+        </div>
+        <div class="d-flex justify-content-end gap-2 mt-4">
+            <a href="{% url 'listado_enfermedades' %}" class="btn btn-outline-secondary rounded-pill px-4">Cancelar</a>
+            <button type="submit" class="btn btn-primary rounded-pill px-4"><i class="bi bi-check-lg me-1"></i> Registrar enfermedad</button>
+        </div>
+    </form>
+</div></div>
+{% endblock %}

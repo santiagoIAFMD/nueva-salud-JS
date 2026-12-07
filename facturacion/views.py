@@ -10,6 +10,7 @@ from usuarios.models import Usuario
 
 from .forms import AtencionEPSForm, FiltroRegistrosForm, PagoForm, RangoFechasForm, ResumenFinancieroForm
 from .models import AtencionEPS, Pago
+from .exportar import libro_a_respuesta, libro_informe_eps, libro_resumen_financiero
 from .resumen import construir_resumen
 from .permisos import rol_requerido
 from .tarifas import cuota_moderadora, tarifa_consulta, valor_a_facturar_eps
@@ -222,12 +223,14 @@ def registros_facturacion(request):
         'limite': LIMITE_FILAS,
     })
 
-@solo_administrador
-def resumen_financiero(request):
-    """
-    RF-19: consolidado de ingresos en un rango de fechas, diferenciando particulares y
-    facturables a EPS, con desglose por método de pago, EPS, médico y día, y detalle de cada cobro.
-    """
+def _filtros_a_url(**filtros):
+    """Filtros ya validados como query string, para el botón de exportar a Excel."""
+    from urllib.parse import urlencode
+    return urlencode({k: v for k, v in filtros.items() if v not in (None, '')})
+
+
+def _contexto_resumen(request):
+    """Filtros y cálculos del resumen financiero; los usan la pantalla y la exportación a Excel."""
     hoy = timezone.localdate()
     if any(request.GET.get(k) for k in ('desde', 'hasta', 'tipo', 'metodo', 'medico')):
         form = ResumenFinancieroForm(request.GET)
@@ -248,8 +251,34 @@ def resumen_financiero(request):
             'metodo_etiqueta': dict(form.fields['metodo'].choices).get(d.get('metodo') or '', 'Todos'),
             'medico_etiqueta': dict(form.fields['medico'].choices).get(d.get('medico') or '', 'Todos'),
             'generado_por': request.user, 'generado_en': timezone.now(),
+            'qs': _filtros_a_url(
+                desde=d['desde'].isoformat(), hasta=d['hasta'].isoformat(), tipo=tipo,
+                metodo=d.get('metodo') or '', medico=d.get('medico') or '',
+            ),
         })
-    return render(request, 'facturacion/resumen_financiero.html', contexto)
+    return contexto
+
+
+@solo_administrador
+def resumen_financiero(request):
+    """
+    RF-19: consolidado de ingresos en un rango de fechas, diferenciando particulares y
+    facturables a EPS, con desglose por método de pago, EPS, médico y día, y detalle de cada cobro.
+    """
+    return render(request, 'facturacion/resumen_financiero.html', _contexto_resumen(request))
+
+
+@solo_administrador
+def exportar_resumen_excel(request):
+    """Descarga en Excel el mismo resumen financiero que se ve en pantalla, con los filtros aplicados."""
+    contexto = _contexto_resumen(request)
+    if not contexto['consultado']:
+        messages.error(request, 'Corrige los filtros del resumen antes de exportar a Excel.')
+        return redirect('resumen_financiero')
+    return libro_a_respuesta(
+        libro_resumen_financiero(contexto),
+        f'resumen_financiero_{contexto["desde"]:%Y-%m-%d}_a_{contexto["hasta"]:%Y-%m-%d}.xlsx',
+    )
 
 
 @solo_administrador
@@ -295,12 +324,8 @@ def recibo_atencion_eps(request, atencion_id):
     )
     return render(request, 'facturacion/recibo_atencion_eps.html', {'atencion': atencion})
 
-@solo_medico
-def informe_atenciones_eps(request):
-    """
-    Informe de atenciones a pacientes remitidos por EPS en un rango de fechas.
-    Contiene: fecha, paciente, documento, EPS, diagnóstico y código de atención.
-    """
+def _contexto_informe_eps(request):
+    """Filtros y filas del informe de atenciones EPS; los usan la pantalla y la exportación a Excel."""
     hoy = timezone.localdate()
     if request.GET.get('desde') or request.GET.get('hasta'):
         form = RangoFechasForm(request.GET)
@@ -351,6 +376,28 @@ def informe_atenciones_eps(request):
             'hasta': hasta,
             'filas': filas,
             'total': len(filas),
+            'qs': _filtros_a_url(desde=desde.isoformat(), hasta=hasta.isoformat()),
         })
+    return contexto
 
-    return render(request, 'facturacion/informe_atenciones_eps.html', contexto)
+
+@solo_medico
+def informe_atenciones_eps(request):
+    """
+    Informe de atenciones a pacientes remitidos por EPS en un rango de fechas.
+    Contiene: fecha, paciente, documento, EPS, diagnóstico y código de atención.
+    """
+    return render(request, 'facturacion/informe_atenciones_eps.html', _contexto_informe_eps(request))
+
+
+@solo_medico
+def exportar_informe_eps_excel(request):
+    """Descarga en Excel el informe de atenciones EPS del rango de fechas elegido."""
+    contexto = _contexto_informe_eps(request)
+    if not contexto['consultado']:
+        messages.error(request, 'Corrige las fechas del informe antes de exportar a Excel.')
+        return redirect('informe_atenciones_eps')
+    return libro_a_respuesta(
+        libro_informe_eps(contexto),
+        f'informe_atenciones_eps_{contexto["desde"]:%Y-%m-%d}_a_{contexto["hasta"]:%Y-%m-%d}.xlsx',
+    )

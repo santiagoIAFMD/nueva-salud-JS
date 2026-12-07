@@ -14,7 +14,9 @@ def cargar_catalogos(apps, schema_editor):
     for codigo, nombre in ENFERMEDADES:
         Enfermedad.objects.get_or_create(nombre=nombre, defaults={'codigo': codigo, 'activo': True})
 
-    for nombre, presentacion in MEDICAMENTOS:
+    # En este punto de la historia el modelo aún no tiene el campo `codigo` (llega en la 0003);
+    # el código ATC se completa en la migración 0005.
+    for _codigo, nombre, presentacion in MEDICAMENTOS:
         Medicamento.objects.get_or_create(
             nombre=nombre, defaults={'presentacion': presentacion, 'activo': True},
         )

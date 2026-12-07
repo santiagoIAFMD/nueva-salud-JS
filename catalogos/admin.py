@@ -11,8 +11,8 @@ class EnfermedadAdmin(admin.ModelAdmin):
 
 @admin.register(Medicamento)
 class MedicamentoAdmin(admin.ModelAdmin):
-    list_display = ('nombre', 'presentacion', 'activo')
+    list_display = ('nombre', 'principio_activo', 'presentacion', 'unidad_medida', 'activo')
     list_filter = ('activo',)
-    search_fields = ('nombre',)
+    search_fields = ('nombre', 'principio_activo')
 
 

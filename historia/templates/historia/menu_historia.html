@@ -40,5 +40,33 @@
             </div>
         </a>
     </div>
+    <div class="col-md-6">
+        <a href="{% url 'listado_medicamentos' %}" class="text-decoration-none text-dark">
+            <div class="card h-100 border-0 shadow-sm">
+                <div class="card-body text-center p-4">
+                    <div class="icon-box bg-success-subtle text-success mb-3">
+                        <i class="bi bi-capsule fs-3"></i>
+                    </div>
+                    <h5>Listado de medicamentos</h5>
+                    <p class="text-muted small">Medicamentos del consultorio, buscando por nombre o principio activo</p>
+                    <span class="badge bg-primary">RF-30</span>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-6">
+        <a href="{% url 'listado_enfermedades' %}" class="text-decoration-none text-dark">
+            <div class="card h-100 border-0 shadow-sm">
+                <div class="card-body text-center p-4">
+                    <div class="icon-box bg-warning-subtle text-warning mb-3">
+                        <i class="bi bi-clipboard2-pulse fs-3"></i>
+                    </div>
+                    <h5>Listado de enfermedades</h5>
+                    <p class="text-muted small">Diagnósticos CIE-10 disponibles para registrar en la consulta</p>
+                    <span class="badge bg-primary">RF-26</span>
+                </div>
+            </div>
+        </a>
+    </div>
 </div>
 {% endblock %}
